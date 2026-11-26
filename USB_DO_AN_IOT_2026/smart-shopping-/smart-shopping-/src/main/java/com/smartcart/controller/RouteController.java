@@ -295,6 +295,18 @@ public class RouteController {
                 ? "LEFT" : "RIGHT";
         id = components[0];
 
+        // 7 ke sat vach: ma shelf_id moi, diem dung A* tren loi di.
+        switch (id) {
+            case "SAU-TRAI": return new RoutePoint(11, 11);
+            case "SAU-GIUA": return new RoutePoint(40, 11);
+            case "SAU-PHAI": return new RoutePoint(69, 11);
+            case "TRAI-TREN": return new RoutePoint(11, 29);
+            case "TRAI-DUOI": return new RoutePoint(11, 89);
+            case "PHAI-TREN": return new RoutePoint(69, 29);
+            case "PHAI-DUOI": return new RoutePoint(69, 89);
+            default: break;
+        }
+
         if (
             "FOOD".equals(id) ||
             "DELI".equals(id) ||

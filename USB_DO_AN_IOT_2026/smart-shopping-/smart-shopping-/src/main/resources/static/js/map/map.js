@@ -251,6 +251,7 @@ const wallShelves = [
     {
 
         id: "SAU-TRAI",
+        accessX: 11, accessY: 11,
 
         label: "SAU TRAI",
 
@@ -263,6 +264,7 @@ const wallShelves = [
     {
 
         id: "SAU-GIUA",
+        accessX: 40, accessY: 11,
 
         label: "SAU GIUA",
 
@@ -275,6 +277,7 @@ const wallShelves = [
     {
 
         id: "SAU-PHAI",
+        accessX: 69, accessY: 11,
 
         label: "SAU PHAI",
 
@@ -287,6 +290,7 @@ const wallShelves = [
     {
 
         id: "TRAI-TREN",
+        accessX: 11, accessY: 29,
 
         label: "TRAI TREN",
 
@@ -299,6 +303,7 @@ const wallShelves = [
     {
 
         id: "TRAI-DUOI",
+        accessX: 11, accessY: 89,
 
         label: "TRAI DUOI",
 
@@ -311,6 +316,7 @@ const wallShelves = [
     {
 
         id: "PHAI-TREN",
+        accessX: 69, accessY: 29,
 
         label: "PHAI TREN",
 
@@ -323,6 +329,7 @@ const wallShelves = [
     {
 
         id: "PHAI-DUOI",
+        accessX: 69, accessY: 89,
 
         label: "PHAI DUOI",
 
@@ -1388,7 +1395,7 @@ function drawCheckouts() {
 
 function drawAccessPoints() {
 
-    shelves.forEach(s => {
+    [...shelves, ...wallShelves].forEach(s => {
 
         ctx.beginPath();
 
@@ -1490,11 +1497,10 @@ function findShelf(id) {
 
 
 
-    return key === "FOOD"
-
-        ? DELI
-
-        : shelves.find(s => s.id === key) || null;
+    if (key === "FOOD") return DELI;
+    return shelves.find(s => s.id === key)
+        || wallShelves.find(s => s.id === key)
+        || null;
 
 }
 
@@ -1509,7 +1515,8 @@ function normalizeShelfSide(side) {
 
 function getShelfFaceBounds(shelf, side) {
     if (!shelf) return null;
-    if (shelf.id === "FOOD") {
+    // Ke vach chi co mot mat tiep can, khong tach doi.
+    if (shelf.id === "FOOD" || wallShelves.includes(shelf)) {
         return { x: shelf.x, y: shelf.y, width: shelf.width, height: shelf.height };
     }
     const half = shelf.width / 2;
@@ -1531,7 +1538,7 @@ function productPoint(product) {
     const side = normalizeShelfSide(product?.shelfSide);
 
     if (shelf) {
-        if (shelf.id === "FOOD") {
+        if (shelf.id === "FOOD" || wallShelves.includes(shelf)) {
             return { shelf, side: "RIGHT", x: shelf.accessX, y: shelf.accessY };
         }
         const zoneIndex = "ABCDEFGH".indexOf(shelf.zoneId);
@@ -1877,7 +1884,8 @@ function drawRoutePurchaseMarkers() {
         const shelf = findShelf(item.shelfId);
         const side = normalizeShelfSide(item.shelfSide);
         if (shelf) {
-            const faceKey = `${shelf.id}|${shelf.id === "FOOD" ? "RIGHT" : side}`;
+            const isOneFace = shelf.id === "FOOD" || wallShelves.includes(shelf);
+            const faceKey = `${shelf.id}|${isOneFace ? "RIGHT" : side}`;
             if (!faceGroups.has(faceKey)) {
                 faceGroups.set(faceKey, { shelf, side, items: [] });
             }
@@ -1997,8 +2005,8 @@ function updateCartMapLegend() {
             row.textContent = `${item.purchased ? '✓' : (item.order ?? '?') + '.'} ` +
                 `${item.name || 'San pham'} (x${item.quantity || 1})` +
                 ` - ${item.shelfId || 'Chua ro ke'}` +
-                (findShelf(item.shelfId)?.id === "FOOD" ? "" :
-                    ` (${normalizeShelfSide(item.shelfSide) === "LEFT" ? "MAT TRAI" : "MAT PHAI"})`);
+                (/^[A-H][1-3]$/.test(String(item.shelfId || "").toUpperCase()) ?
+                    ` (${normalizeShelfSide(item.shelfSide) === "LEFT" ? "MAT TRAI" : "MAT PHAI"})` : "");
             legend.appendChild(row);
         });
         return;
@@ -2058,7 +2066,7 @@ function updateCartMapLegend() {
 
                     ? `${group.shelf.physicalShelfId} - ${group.shelf.id}`
 
-                    : "QUAY AM THUC"
+                    : (wallShelves.includes(group.shelf) ? group.shelf.label : "QUAY AM THUC")
 
             )
 
@@ -2078,7 +2086,7 @@ function updateCartMapLegend() {
 
 
 
-        const sideLabel = group.shelf && group.shelf.id !== "FOOD"
+        const sideLabel = group.shelf && group.shelf.zoneId
             ? (group.side === "LEFT" ? " - MAT TRAI" : " - MAT PHAI")
             : "";
 
@@ -2325,7 +2333,7 @@ export function getMapShelves() {
 export function getShelfAccessPoint(id, side = "RIGHT") {
     const shelf = findShelf(id);
     if (!shelf) return null;
-    if (shelf.id === "FOOD") {
+    if (shelf.id === "FOOD" || wallShelves.includes(shelf)) {
         return { x: shelf.accessX, y: shelf.accessY };
     }
     const zoneIndex = "ABCDEFGH".indexOf(shelf.zoneId);
