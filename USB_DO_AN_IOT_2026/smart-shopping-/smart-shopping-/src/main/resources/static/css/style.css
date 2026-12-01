@@ -1,3 +1,8 @@
+/* =====================================================
+   SMART SHOPPING CART - STYLE V6
+   UPDATE: CHAT TIM KIEM + THONG BAO TREN CUNG,
+           KET QUA CUON RIENG, KHONG DAY BAN DO/GIO HANG
+   ===================================================== */
 * {
     box-sizing: border-box;
 }
@@ -9,298 +14,271 @@ body {
     color: #222;
 }
 
-
-/* =========================
-   HEADER
-   ========================= */
-
+/* HEADER */
 .app-header {
     background: #1565c0;
     color: white;
-
     padding: 18px 30px;
-
-    box-shadow:
-        0 2px 6px rgba(0, 0, 0, 0.15);
+    box-shadow: 0 2px 6px rgba(0,0,0,0.15);
 }
-
 .app-header h1 {
     margin: 0 0 5px 0;
     font-size: 28px;
 }
-
 .app-header p {
     margin: 0;
     font-size: 14px;
 }
 
-
-/* =========================
-   BO CUC CHINH
-   ========================= */
-
+/* BO CUC CHINH: 3 COT DOC LAP */
 .main-layout {
     display: grid;
-
     grid-template-columns:
         minmax(250px, 1fr)
-        minmax(450px, 2fr)
+        minmax(450px, 2.2fr)
         minmax(250px, 1fr);
-
     gap: 18px;
-
     padding: 20px;
-
-    height: calc(100vh - 100px);
+    min-height: calc(100vh - 100px);
+    height: auto;
+    align-items: start;
 }
 
-
-/* =========================
-   CAC PANEL
-   ========================= */
-
+/* CAC PANEL */
 .chat-panel,
 .map-panel,
 .cart-panel {
     background: white;
-
     border-radius: 12px;
-
     padding: 18px;
-
-    box-shadow:
-        0 2px 8px rgba(0, 0, 0, 0.08);
-
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
     display: flex;
     flex-direction: column;
-
     min-height: 500px;
+    min-width: 0;
 }
-
 .chat-panel h2,
 .map-panel h2,
 .cart-panel h2 {
     margin-top: 0;
     margin-bottom: 15px;
-
     font-size: 20px;
-
-    border-bottom:
-        2px solid #eeeeee;
-
+    border-bottom: 2px solid #eeeeee;
     padding-bottom: 10px;
 }
 
-
-/* =========================
-   CHATBOT
-   ========================= */
-
-.chat-messages {
-    flex: 1;
-
-    background: #f7f9fb;
-
-    border:
-        1px solid #dddddd;
-
-    border-radius: 8px;
-
-    padding: 12px;
-
-    overflow-y: auto;
-
-    margin-bottom: 12px;
-}
-
-.chat-messages p {
-    margin-top: 0;
-
-    background: #e3f2fd;
-
-    padding: 10px;
-
-    border-radius: 8px;
-
-    line-height: 1.5;
+/* =====================================================
+   CHATBOT: CHIEU CAO CO DINH THEO MAN HINH
+   KHONG TANG CHIEU CAO KHI CO THEM SAN PHAM
+   ===================================================== */
+.chat-panel {
+    /* Chat chiem khu vuc rieng; khong day map/cart dai ra. */
+    height: clamp(450px, calc(100vh - 145px), 820px);
+    height: clamp(450px, calc(100dvh - 145px), 820px);
+    overflow: hidden;
 }
 
 .chat-input-area {
     display: flex;
     gap: 8px;
+    flex: 0 0 auto;
+    order: 0;
 }
-
 .chat-input-area input {
     flex: 1;
-
+    min-width: 0;
     padding: 11px;
-
-    border:
-        1px solid #cccccc;
-
+    border: 1px solid #cccccc;
     border-radius: 7px;
-
-    font-size: 14px;
+    font-size: 16px;
 }
-
 .chat-input-area input:focus {
-    outline: none;
-
+    outline: 2px solid rgba(21,101,192,0.2);
     border-color: #1565c0;
 }
-
 .chat-input-area button {
+    flex: 0 0 auto;
     padding: 10px 18px;
-
     border: none;
-
     border-radius: 7px;
-
     background: #1565c0;
     color: white;
-
     cursor: pointer;
-
     font-weight: bold;
 }
-
 .chat-input-area button:hover {
     background: #0d47a1;
 }
-
-
-/* =========================
-   BAN DO SIEU THI
-   ========================= */
-
-.supermarket-map {
-    flex: 1;
-
-    min-height: 450px;
-
-    border:
-        2px solid #cfd8dc;
-
-    border-radius: 10px;
-
-    background: #fafafa;
-
-    display: flex;
-
-    align-items: center;
-
-    justify-content: center;
-
-    overflow: hidden;
+.chat-input-area button:disabled {
+    opacity: 0.66;
+    cursor: wait;
 }
 
+/* THONG BAO THEM SAN PHAM: KHONG NEM VAO VUNG CUON */
+.chat-notice {
+    flex: 0 0 auto;
+    margin-top: 10px;
+    padding: 10px 12px;
+    background: #e7f6eb;
+    color: #176137;
+    border: 1px solid #b9e5c5;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+    max-height: 76px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+.chat-notice[hidden] {
+    display: none !important;
+}
+.chat-notice.is-error {
+    background: #fff1f0;
+    border-color: #ffc7c1;
+    color: #a72b23;
+}
+.chat-notice.is-info {
+    background: #e3f2fd;
+    border-color: #bbdefb;
+    color: #16599b;
+}
+
+/* CHI KET QUA/HISTORY CUON; KHONG CUON TRANG CHINH */
+.chat-messages {
+    flex: 1 1 0;
+    min-height: 0; /* quan trong: cho phep child flex cuon thay vi no panel */
+    min-width: 0;
+    margin-top: 12px;
+    margin-bottom: 0;
+    background: #f7f9fb;
+    border: 1px solid #dddddd;
+    border-radius: 8px;
+    padding: 12px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+}
+.chat-messages p {
+    margin-top: 0;
+    background: #e3f2fd;
+    padding: 10px;
+    border-radius: 8px;
+    line-height: 1.5;
+}
+
+/* BAN DO: GIU NGUYEN HIEN THI + AURA NGOAI map.js */
+.supermarket-map {
+    flex: 1;
+    min-height: 450px;
+    min-width: 0;
+    border: 2px solid #cfd8dc;
+    border-radius: 10px;
+    background: #fafafa;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 10px;
+    overflow: auto;
+}
 #mapCanvas {
     display: block;
     width: 100%;
+    max-width: 560px;
     height: auto;
-
+    aspect-ratio: 2 / 3;
+    flex: none;
     background: #f5f8f6;
-
     border: 1px solid #cbd5e1;
     border-radius: 8px;
-
-    box-sizing: border-box;
+}
+#cartMapLegend {
+    flex: none;
 }
 
-
-
-/* =========================
-   GIO HANG
-   ========================= */
-
+/* GIO HANG */
 #cartItems {
     flex: 1;
-
     background: #f7f9fb;
-
-    border:
-        1px solid #dddddd;
-
+    border: 1px solid #dddddd;
     border-radius: 8px;
-
     padding: 12px;
-
     overflow-y: auto;
 }
 
-
-/* =========================
-   NUT TAO LO TRINH
-   ========================= */
-
+/* NUT TAO LO TRINH */
 .route-button {
     width: 100%;
-
     margin-top: 15px;
-
     padding: 11px 15px;
-
     border: none;
-
     border-radius: 7px;
-
     background: #7b1fa2;
-
     color: white;
-
     font-size: 15px;
-
     font-weight: bold;
-
     cursor: pointer;
 }
-
 .route-button:hover {
     background: #6a1b9a;
 }
 
-
-/* =========================
-   TONG TIEN
-   ========================= */
-
+/* TONG TIEN */
 .cart-summary {
     margin-top: 15px;
-
     padding-top: 15px;
-
-    border-top:
-        2px solid #eeeeee;
-
+    border-top: 2px solid #eeeeee;
     display: flex;
-
     justify-content: space-between;
-
+    gap: 10px;
     font-size: 17px;
 }
-
 #totalPrice {
     font-weight: bold;
-
     color: #d32f2f;
 }
 
-
-/* =========================
-   RESPONSIVE
-   ========================= */
-
-@media (max-width: 1000px) {
-
+/* RESPONSIVE: 3 COT CHUYEN THANH DOC, CHAT VAN CUON RIENG */
+@media (max-width: 1100px) {
     .main-layout {
         grid-template-columns: 1fr;
-
         height: auto;
     }
-
     .chat-panel,
     .map-panel,
     .cart-panel {
         min-height: 350px;
+    }
+    .chat-panel {
+        height: min(650px, calc(100vh - 40px));
+        height: min(650px, calc(100dvh - 40px));
+        min-height: 350px;
+    }
+    .supermarket-map {
+        min-height: 450px;
+    }
+}
+@media (max-width: 480px) {
+    .main-layout {
+        padding: 10px;
+        gap: 12px;
+    }
+    .chat-panel,
+    .map-panel,
+    .cart-panel {
+        padding: 12px;
+    }
+    .app-header {
+        padding: 14px 16px;
+    }
+    .app-header h1 {
+        font-size: 23px;
+    }
+    .chat-input-area button {
+        padding: 10px 13px;
     }
 }

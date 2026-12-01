@@ -265,6 +265,55 @@ public class RouteController {
 
 
     // =====================================================
+    // API A* CHI DUONG VE CUA VAO
+    // Khong can san pham trong gio; vi tri bat dau lay tu RFID.
+    // Khong thay doi toa do xe / du lieu RFID trong backend.
+    // =====================================================
+
+    @PostMapping("/route-to-entrance")
+    public ApiResponse<RouteResponse> routeToEntrance(
+            @RequestBody RouteRequest request) {
+
+        if (request == null || request.getStartPoint() == null) {
+            return error("Thieu vi tri bat dau tu RFID");
+        }
+
+        RoutePoint start = new RoutePoint(
+            request.getStartPoint().getX(),
+            request.getStartPoint().getY()
+        );
+        RoutePoint entrance = new RoutePoint(17, 111);
+
+        if (!isWalkable(start.getX(), start.getY())) {
+            return error("Vi tri RFID hien tai khong nam tren loi di hop le");
+        }
+
+        List<RoutePoint> fullPath = shortestPath(
+            start, entrance, new HashMap<>()
+        );
+
+        if (fullPath == null) {
+            return error("Khong tim thay lo trinh A* ve cua vao");
+        }
+
+        // Giu lai cac diem re va diem dau/cuoi, nhu API mua sam.
+        List<RoutePoint> resultPoints = new ArrayList<>();
+        appendTurnPoints(resultPoints, fullPath);
+
+        // API van co the tra ve tai diem neu xe da o san cua vao.
+        if (resultPoints.size() == 1) {
+            resultPoints.add(new RoutePoint(17, 111));
+        }
+
+        return new ApiResponse<>(
+            true,
+            "Da tao lo trinh A* ve cua vao (17,111)",
+            new RouteResponse(resultPoints)
+        );
+    }
+
+
+    // =====================================================
     // THONG BAO LOI
     // =====================================================
 

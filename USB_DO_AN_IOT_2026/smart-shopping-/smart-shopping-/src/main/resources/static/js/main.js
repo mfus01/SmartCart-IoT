@@ -1,7 +1,7 @@
 // ======================================================
 // SMART SHOPPING CART
 // MAIN MODULE
-// Ket noi Website - Backend - ESP32
+// RFID + WIFI - NO AS5600
 // ======================================================
 
 
@@ -29,18 +29,23 @@ import {
     initRoute
 } from "./route/route.js";
 
+import "./route/checkout.js";
+
 
 // ======================================================
 // 2. CAU HINH ESP32
 // ======================================================
 
-const ESP32_URL = "http://192.168.1.79/status";
+// IP cua ESP32, khong phai IP Backend
+const ESP32_URL = "http://192.168.1.55/status";
 
-const ESP32_UPDATE_INTERVAL = 1000;
+const ESP32_UPDATE_INTERVAL = 3000;
+
+const ESP32_TIMEOUT = 2500;
 
 
 // ======================================================
-// 3. LOAD DANH SACH SAN PHAM TU BACKEND
+// 3. LOAD DANH SACH SAN PHAM
 // ======================================================
 
 async function loadProducts() {
@@ -74,7 +79,6 @@ async function loadProducts() {
                 "[PRODUCT] Tong so san pham:",
                 result.data.length
             );
-
         }
 
     } catch (error) {
@@ -98,12 +102,15 @@ const esp32Panel = document.createElement("div");
 esp32Panel.id = "esp32Panel";
 
 esp32Panel.style.cssText = `
+
     position: fixed;
+
     top: 110px;
+
     right: 25px;
-    bottom: auto;
 
     background: #ffffff;
+
     color: #263238;
 
     padding: 10px 15px;
@@ -115,7 +122,9 @@ esp32Panel.style.cssText = `
     z-index: 9999;
 
     font-family: Arial, sans-serif;
+
     font-size: 14px;
+
     font-weight: bold;
 
     white-space: nowrap;
@@ -123,13 +132,15 @@ esp32Panel.style.cssText = `
     max-width: calc(100vw - 50px);
 
     box-sizing: border-box;
+
 `;
 
-esp32Panel.textContent = "🛒 ESP32: Đang kết nối...";
+esp32Panel.textContent =
+    "🛒 ESP32: Đang kết nối...";
 
 
 // ======================================================
-// 5. HIEN THI BANG ESP32
+// 5. HIEN THI TRANG THAI
 // ======================================================
 
 function initESP32Panel() {
@@ -147,31 +158,62 @@ function initESP32Panel() {
 }
 
 
+function setESP32Status(message, color) {
+
+    esp32Panel.textContent = message;
+
+    esp32Panel.style.borderLeft =
+        "4px solid " + color;
+
+}
+
+
 // ======================================================
-// 6. DOC DU LIEU CAM BIEN ESP32
+// 6. KIEM TRA KET NOI ESP32
 // ======================================================
 
 let esp32Updating = false;
 
+let lastESP32State = null;
+
+
 async function updateESP32() {
 
-    // Tranh gui nhieu request cung luc
-
     if (esp32Updating) {
+
         return;
+
     }
 
     esp32Updating = true;
 
+    const controller = new AbortController();
+
+    const timeoutId = setTimeout(
+        () => controller.abort(),
+        ESP32_TIMEOUT
+    );
+
     try {
 
+        // ----------------------------------------------
+        // GUI REQUEST DEN ESP32
+        // ----------------------------------------------
+
         const response = await fetch(
+
             ESP32_URL,
+
             {
                 method: "GET",
-                cache: "no-store"
+
+                cache: "no-store",
+
+                signal: controller.signal
             }
+
         );
+
 
         if (!response.ok) {
 
@@ -181,79 +223,164 @@ async function updateESP32() {
 
         }
 
+
         const data = await response.json();
 
-        // Kiem tra du lieu cam bien
 
-        if (
-            data.angle === undefined ||
-            data.angle === null
-        ) {
+        // ----------------------------------------------
+        // KIEM TRA WIFI
+        // ----------------------------------------------
+
+        if (data.wifiConnected !== true) {
 
             throw new Error(
-                "ESP32 khong tra ve goc quay."
+                "ESP32 chua ket noi Wi-Fi."
             );
 
         }
 
-        const angle = Number(data.angle);
 
-        if (
-            !Number.isFinite(angle) ||
-            angle < 0 ||
-            angle >= 360
-        ) {
+        // ----------------------------------------------
+        // KIEM TRA DAU DOC RFID
+        // ----------------------------------------------
 
-            throw new Error(
-                "Gia tri goc quay khong hop le."
-            );
+        const rfidReaderOk =
+            data.rfidReaderOk === true;
 
-        }
 
-        // Hien thi trang thai ket noi
-
-        esp32Panel.textContent =
-            "🛒 ESP32: ✅ | AS5600: "
-            + angle.toFixed(2)
-            + "°";
-
-        // Luu du lieu de cac module khac co the doc
+        // ----------------------------------------------
+        // LUU TRANG THAI ESP32
+        // ----------------------------------------------
 
         window.esp32Data = {
 
             connected: true,
 
+            wifiConnected: true,
+
+            rfidReaderOk: rfidReaderOk,
+
             device: data.device || "ESP32",
 
-            sensor: data.sensor || "AS5600",
+            lastRFIDUID:
+                data.lastRFIDUID || "",
 
-            angle: angle,
+            totalRFIDScans:
+                data.totalRFIDScans || 0,
+
+            queuedScans:
+                data.queuedScans || 0,
+
+            postedOKCount:
+                data.postedOKCount || 0,
+
+            lastBackendHttpCode:
+                data.lastBackendHttpCode || 0,
 
             timestamp: Date.now()
 
         };
 
+
+        // ----------------------------------------------
+        // HIEN THI TRANG THAI
+        // ----------------------------------------------
+
+        if (rfidReaderOk) {
+
+            setESP32Status(
+
+                "🟢 ESP32: Đã kết nối | RFID: Sẵn sàng",
+
+                "#16a34a"
+
+            );
+
+            if (lastESP32State !== "READY") {
+
+                console.log(
+                    "[ESP32] Ket noi thanh cong."
+                );
+
+                console.log(
+                    "[RFID] RC522 san sang."
+                );
+
+            }
+
+            lastESP32State = "READY";
+
+        } else {
+
+            setESP32Status(
+
+                "🟠 ESP32: Đã kết nối | RFID: Lỗi đầu đọc",
+
+                "#f59e0b"
+
+            );
+
+            if (lastESP32State !== "RFID_ERROR") {
+
+                console.warn(
+                    "[ESP32] Wi-Fi OK nhung RC522 khong hoat dong."
+                );
+
+            }
+
+            lastESP32State = "RFID_ERROR";
+
+        }
+
+
     } catch (error) {
 
-        esp32Panel.textContent =
-            "🔴 ESP32: Mất kết nối";
+        // ----------------------------------------------
+        // MAT KET NOI
+        // ----------------------------------------------
+
+        setESP32Status(
+
+            "🔴 ESP32: Mất kết nối",
+
+            "#dc2626"
+
+        );
+
 
         window.esp32Data = {
 
             connected: false,
 
-            angle: null,
+            wifiConnected: false,
+
+            rfidReaderOk: false,
+
+            lastRFIDUID: "",
 
             timestamp: Date.now()
 
         };
 
-        console.warn(
-            "[ESP32] Loi ket noi:",
-            error.message
-        );
+
+        // Chi ghi log khi trang thai thay doi
+        // Tranh spam Console
+
+        if (lastESP32State !== "DISCONNECTED") {
+
+            console.warn(
+                "[ESP32] Loi ket noi:",
+                error.message
+            );
+
+        }
+
+        lastESP32State = "DISCONNECTED";
+
 
     } finally {
+
+        clearTimeout(timeoutId);
 
         esp32Updating = false;
 
@@ -277,8 +404,11 @@ function initESP32() {
     updateESP32();
 
     setInterval(
+
         updateESP32,
+
         ESP32_UPDATE_INTERVAL
+
     );
 
 }
@@ -382,29 +512,36 @@ async function initApp() {
         "========================================"
     );
 
-    // 1. Khoi tao ban do
+
+    // 1. Ban do
 
     initSupermarketMap();
 
-    // 2. Khoi tao gio hang
+
+    // 2. Gio hang
 
     initShoppingCart();
 
-    // 3. Khoi tao chatbot
+
+    // 3. Chatbot
 
     initChatbot();
 
-    // 4. Khoi tao he thong tim duong
+
+    // 4. Tim duong
 
     initRouteSystem();
 
-    // 5. Ket noi ESP32
+
+    // 5. ESP32 + RFID
 
     initESP32();
 
-    // 6. Load san pham tu Backend
+
+    // 6. San pham
 
     await loadProducts();
+
 
     console.log(
         "========================================"
@@ -437,4 +574,5 @@ initApp().catch(error => {
 
 // ======================================================
 // END MAIN MODULE
+// RFID ONLY - NO AS5600 - NO ANGLE
 // ======================================================

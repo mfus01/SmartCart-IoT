@@ -1,177 +1,79 @@
 <!DOCTYPE html>
 <html lang="vi">
-
 <head>
     <meta charset="UTF-8">
-
-    <meta
-        name="viewport"
-        content="width=device-width, initial-scale=1.0"
-    >
-
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Smart Shopping Cart</title>
-
-    <link
-        rel="stylesheet"
-        href="/css/style.css"
-    >
+    <link rel="stylesheet" href="/css/style.css">
 </head>
-
 <body>
-
-    <!-- ==================================================
-         HEADER
-         ================================================== -->
-
+    <!-- HEADER -->
     <header class="app-header">
-
-        <h1>
-            Smart Shopping Cart
-        </h1>
-
-        <p>
-            He thong ho tro mua sam thong minh trong sieu thi
-        </p>
-
+        <h1>Smart Shopping Cart</h1>
+        <p>Hệ thống hỗ trợ mua sắm thông minh trong siêu thị</p>
     </header>
 
-
-    <!-- ==================================================
-         MAIN LAYOUT
-         ================================================== -->
-
     <main class="main-layout">
-
-
-        <!-- ==================================================
-             BEN TRAI: CHATBOT
-             ================================================== -->
-
+        <!-- BEN TRAI: CHATBOT -->
         <section class="chat-panel">
+            <h2>Trợ lý mua sắm</h2>
 
-            <h2>
-                Tro ly mua sam
-            </h2>
-
-
-            <div
-                id="chatMessages"
-                class="chat-messages"
-            >
-
-                <p>
-                    Xin chao! Ban muon tim san pham
-                    hay goi y mon an?
-                </p>
-
-            </div>
-
-
+            <!-- 1. TIM KIEM: LUON NAM TREN CHATBOT -->
             <div class="chat-input-area">
-
                 <input
                     type="text"
                     id="chatInput"
-                    placeholder="Nhap yeu cau..."
+                    placeholder="Nhập yêu cầu..."
+                    aria-label="Nhập yêu cầu tìm sản phẩm"
+                    autocomplete="off"
                 >
-
-                <button id="sendButton">
-                    Gui
-                </button>
-
+                <button id="sendButton" type="button">Gửi</button>
             </div>
 
-        </section>
-
-
-        <!-- ==================================================
-             GIUA: BAN DO SIEU THI
-             ================================================== -->
-
-        <section class="map-panel">
-
-            <h2>
-                Ban do sieu thi
-            </h2>
-
-
+            <!-- 2. THONG BAO THEM GIO: LUON O DUOI THANH TIM KIEM -->
             <div
-                id="supermarketMap"
-                class="supermarket-map"
+                id="chatNotice"
+                class="chat-notice"
+                role="status"
+                aria-live="polite"
+                hidden
+            ></div>
+
+            <!-- 3. KET QUA: CUON RIENG; KHONG DAY MAP/GIO HANG -->
+            <div
+                id="chatMessages"
+                class="chat-messages"
+                role="log"
+                aria-label="Nội dung hội thoại và kết quả tìm kiếm"
             >
+                <p>Xin chào! Bạn muốn tìm sản phẩm hay gợi ý món ăn?</p>
+            </div>
+        </section>
 
+        <!-- O GIUA: BAN DO SIEU THI (giu nguyen id/bo cuc) -->
+        <section class="map-panel">
+            <h2>Bản đồ siêu thị</h2>
+            <div id="supermarketMap" class="supermarket-map">
                 <canvas id="mapCanvas" width="1400" height="1000"></canvas>
-
             </div>
-
         </section>
 
-
-        <!-- ==================================================
-             BEN PHAI: GIO HANG
-             ================================================== -->
-
+        <!-- BEN PHAI: GIO HANG (giu nguyen id/bo cuc) -->
         <section class="cart-panel">
-
-            <h2>
-                Gio hang
-            </h2>
-
-
-            <!-- Danh sach san pham trong gio -->
-
+            <h2>Giỏ hàng</h2>
             <div id="cartItems">
-
-                <p>
-                    Chua co san pham.
-                </p>
-
+                <p>Chưa có sản phẩm.</p>
             </div>
-
-
-            <!-- ==================================================
-                 NUT TAO LO TRINH
-                 ================================================== -->
-
-            <button
-                id="generateRouteButton"
-                class="route-button">
-
-                Tao lo trinh
-
+            <button id="generateRouteButton" class="route-button" type="button">
+                Tạo lộ trình
             </button>
-
-
-            <!-- ==================================================
-                 TONG TIEN
-                 ================================================== -->
-
             <div class="cart-summary">
-
-                <strong>
-                    Tong tien:
-                </strong>
-
-                <span id="totalPrice">
-                    0 VND
-                </span>
-
+                <strong>Tổng tiền:</strong>
+                <span id="totalPrice">0 VND</span>
             </div>
-
         </section>
-
     </main>
 
-
-    <!-- ==================================================
-         JAVASCRIPT MODULE
-         ================================================== -->
-
-    <script
-        type="module"
-        src="/js/main.js">
-    </script>
-
+    <script type="module" src="/js/main.js"></script>
 </body>
-
 </html>
