@@ -1393,45 +1393,37 @@ function drawCheckouts() {
 
 
 
-
 function drawAccessPoints() {
-    const visiblePoints = shelves.map(s => ({
-        x: s.accessX,
-        y: s.accessY
-    }));
 
-    const MIN_DOT_SPACING_CM = 2.5;
+    [...shelves, ...wallShelves].forEach(s => {
 
-    wallShelves.forEach(s => {
-        const tooClose = visiblePoints.some(p =>
-            Math.hypot(
-                p.x - s.accessX,
-                p.y - s.accessY
-            ) < MIN_DOT_SPACING_CM
-        );
-
-        if (!tooClose) {
-            visiblePoints.push({
-                x: s.accessX,
-                y: s.accessY
-            });
-        }
-    });
-
-    visiblePoints.forEach(p => {
         ctx.beginPath();
-        ctx.arc(
-            px(p.x),
-            py(p.y),
-            4.2,
-            0,
-            Math.PI * 2
-        );
-        ctx.fillStyle = "#c85349";
-        ctx.fill();
-    });
-}
 
+
+
+        ctx.arc(
+
+            px(s.accessX),
+
+            py(s.accessY),
+
+            4.2,
+
+            0,
+
+            Math.PI * 2
+
+        );
+
+
+
+        ctx.fillStyle = "#c85349";
+
+        ctx.fill();
+
+    });
+
+}
 
 
 

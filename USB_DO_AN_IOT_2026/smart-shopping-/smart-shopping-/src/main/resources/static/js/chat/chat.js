@@ -429,71 +429,45 @@ async function askGemini(message) {
 // 9. HIEN THI KET QUA GOI Y MON AN
 // ======================================================
 
-// ======================================================
-// SMART SHOPPING CART V7
-// HIEN THI GOI Y MON AN THONG MINH
-// ======================================================
-
-// ======================================================
-// 9. HIEN THI GOI Y MON AN - SMART CART V7
-// ======================================================
-
-function displayRecipeResult(result, loadingMessage) {
+function displayRecipeResult(
+    result,
+    loadingMessage
+) {
 
     loadingMessage.textContent =
-        result.reply || "🍲 Gợi ý món ăn";
+        result.reply || "Món ăn gợi ý";
 
     const ingredients =
         Array.isArray(result.ingredients)
             ? result.ingredients
             : [];
 
-    if (ingredients.length === 0) {
-
-        addChatMessage(
-            "Chưa có danh sách nguyên liệu phù hợp.",
-            "bot"
-        );
-
-        return;
-    }
-
     let displayedProducts = 0;
 
-    ingredients.forEach((ingredient, index) => {
+    ingredients.forEach(ingredient => {
 
-        const name =
-            ingredient.name || "Nguyên liệu";
-
-        const quantity =
-            ingredient.quantity || "Chưa xác định";
-
-        const products =
-            Array.isArray(ingredient.products)
-                ? ingredient.products
-                : [];
-
-        // Hien thi nguyen lieu
-        addChatMessage(
-            `${index + 1}. ${name} — ${quantity}`,
-            "bot"
-        );
-
-        // Neu khong tim thay san pham
-        if (!ingredient.found || products.length === 0) {
-
-            addChatMessage(
-                "⚠️ Chưa tìm thấy sản phẩm tương ứng trong siêu thị.",
-                "bot"
-            );
+        if (
+            !ingredient.found ||
+            !Array.isArray(ingredient.products) ||
+            ingredient.products.length === 0
+        ) {
 
             return;
         }
 
-        // Hien thi san pham
-        products.slice(0, 3).forEach(product => {
+        // Hien thi nguyen lieu
+        addChatMessage(
+            ingredient.name
+            + " — "
+            + ingredient.quantity,
+            "bot"
+        );
+
+        // Hien thi san pham tu database
+        ingredient.products.forEach(product => {
 
             if (!product || !product.name) {
+
                 return;
             }
 
@@ -501,31 +475,18 @@ function displayRecipeResult(result, loadingMessage) {
 
             displayedProducts++;
         });
-
     });
 
-    if (displayedProducts > 0) {
+    if (displayedProducts === 0) {
 
         addChatMessage(
-            "🛒 Bạn có thể chọn sản phẩm và nhấn Thêm vào giỏ.",
-            "bot"
-        );
-
-    } else {
-
-        addChatMessage(
-            "Chưa tìm thấy sản phẩm phù hợp trong database.",
+            "Chưa tìm thấy sản phẩm phù hợp "
+            + "trong siêu thị.",
             "bot"
         );
     }
-
-    scrollChatToBottom();
 }
 
-
-// ======================================================
-// 10. HIEN THI KET QUA TIM KIEM TU DATABASE
-// ======================================================
 
 // ======================================================
 // 10. HIEN THI KET QUA TIM KIEM TU DATABASE
