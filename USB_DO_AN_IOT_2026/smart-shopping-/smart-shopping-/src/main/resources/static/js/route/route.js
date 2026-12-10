@@ -104,31 +104,38 @@ function productKey(item) {
 
 function normalizeShelfSide(side) {
 
-    return String(side || "RIGHT").trim().toUpperCase() === "LEFT"
-
-        ? "LEFT" : "RIGHT";
+    // Khong tu gan RIGHT khi thieu hoac nhap sai. " Left " van hop le.
+    const value = String(side ?? "").trim().toUpperCase();
+    return value === "LEFT" || value === "RIGHT" ? value : null;
 
 }
 
 function routingShelfId(item) {
 
     const id = String(item.shelfId || "").trim().toUpperCase();
-
-    // Chi 24 khu vuc A1-H3 (va K1-K8) duoc tach mat. FOOD giu nguyen.
-
-    return /^(?:[A-H][1-3]|K[1-8])$/.test(id)
-
-        ? `${id}|${normalizeShelfSide(item.shelfSide)}` : id;
+    const twoSided = /^(?:[A-H][1-3]|K[1-8])$/.test(id);
+    if (twoSided) {
+        const side = normalizeShelfSide(item.shelfSide);
+        if (!side) {
+            throw new Error(
+                `San pham "${item.name || id}" tai ke ${id} thieu/sai mat ke LEFT/RIGHT. ` +
+                "Hay kiem tra shelfSide trong database truoc khi tao lo trinh."
+            );
+        }
+        return `${id}|${side}`;
+    }
+    return id;
 
 }
 
 function shelfSideDisplay(item) {
 
     const id = String(item.shelfId || "").trim().toUpperCase();
-
     if (!/^(?:[A-H][1-3]|K[1-8])$/.test(id)) return "";
-
-    return normalizeShelfSide(item.shelfSide) === "LEFT" ? "Mặt trái" : "Mặt phải";
+    const side = normalizeShelfSide(item.shelfSide);
+    return side === "LEFT" ? "Mặt trái"
+        : side === "RIGHT" ? "Mặt phải"
+        : "Mặt kệ chưa hợp lệ";
 
 }
 
@@ -225,6 +232,7 @@ function getProductStop(item) {
     const side = normalizeShelfSide(item.shelfSide);
 
     const id = String(item.shelfId || "").trim().toUpperCase();
+    if (/^(?:[A-H][1-3]|K[1-8])$/.test(id) && !side) return null;
 
     const known = getShelfAccessPoint(item.shelfId, side);
 

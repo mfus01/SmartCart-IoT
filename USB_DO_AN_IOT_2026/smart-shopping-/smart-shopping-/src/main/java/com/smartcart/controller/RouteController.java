@@ -12,6 +12,8 @@ import java.util.Map;
 import java.util.PriorityQueue;
 import java.util.Set;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -66,6 +68,14 @@ public class RouteController {
         {0, 1},
         {-1, 0},
         {0, -1}
+    };
+
+    // Diem TIEP CAN (khong phai tam vat can) cua 3 quay Q1/Q2/Q3.
+    // Dong bo voi map.js: getCheckoutPoints() => (36,108), (51,108), (66,108).
+    private static final RoutePoint[] CHECKOUT_ACCESS_POINTS = {
+        new RoutePoint(36, 108),
+        new RoutePoint(51, 108),
+        new RoutePoint(66, 108)
     };
 
     private static final double[][] BLOCKS = buildBlocks();
@@ -126,141 +136,210 @@ public class RouteController {
     // =====================================================
 
     @PostMapping("/generate-route")
-    public ApiResponse<RouteResponse> generateRoute(
+    public ResponseEntity<ApiResponse<RouteResponse>> generateRoute(
             @RequestBody RouteRequest request) {
 
-        if (request == null ||
-                request.getStartPoint() == null) {
-
-            return error(
-                "Thieu vi tri bat dau cua xe"
-            );
+        final long beginNs = System.nanoTime();
+        if (request == null || request.getStartPoint() == null) {
+            return error("Thieu vi tri bat dau cua xe");
         }
-
-        if (request.getProducts() == null ||
-                request.getProducts().isEmpty()) {
-
-            return error(
-                "Gio hang dang rong"
-            );
+        if (request.getProducts() == null || request.getProducts().isEmpty()) {
+            return error("Gio hang dang rong");
         }
 
         RoutePoint start = new RoutePoint(
             request.getStartPoint().getX(),
             request.getStartPoint().getY()
         );
-
         if (!isWalkable(start.getX(), start.getY())) {
-            return error(
-                "Vi tri xe khong nam tren loi di. " +
-                "Hay dua xe ve CUA VAO, toa do (17,111)."
-            );
+            return error("Vi tri xe khong nam tren loi di hop le; " +
+                         "hay quet lai RFID tai vi tri dung.");
         }
 
+        // LinkedHashSet giu thu tu them vao gio CHI DE DO DOI CHUNG.
+        // Thu tu toi uu se KHONG co dinh san pham them cuoi.
         Set<String> shelfIds = new LinkedHashSet<>();
-
         for (RouteProductRequest product : request.getProducts()) {
-
-            if (product == null ||
-                    product.getShelfId() == null) {
-                continue;
+            if (product == null) {
+                return error("Danh sach san pham co phan tu rong");
             }
-
-            String id = product.getShelfId()
-                .trim()
-                .toUpperCase(Locale.ROOT);
-
-            if (id.matches("[A-H]")) {
-                id += "1";
+            String id = normalizeRoutingShelfId(product.getShelfId());
+            if (id == null || getShelfPoint(id) == null) {
+                return error("Ma ke hoac mat ke khong hop le cho san pham '" +
+                    String.valueOf(product.getName()) + "': " +
+                    String.valueOf(product.getShelfId()) +
+                    ". Ke A1-H3/K1-K8 bat buoc co |LEFT hoac |RIGHT.");
             }
-
-            if (getShelfPoint(id) != null) {
-                shelfIds.remove(id);
-                shelfIds.add(id);
-            }
+            shelfIds.add(id);
         }
-
         if (shelfIds.isEmpty()) {
-            return error(
-                "Khong tim thay ma ke hop le trong gio hang"
-            );
+            return error("Khong co ke hang hop le trong gio hang");
         }
 
-        List<String> ids = new ArrayList<>(shelfIds);
-
-        String finalShelfId = ids.remove(ids.size() - 1);
-
-        RoutePoint end = getShelfPoint(finalShelfId);
-
-        List<RoutePoint> middle = new ArrayList<>();
-
-        for (String id : ids) {
-            middle.add(
-                getShelfPoint(id)
-            );
+        List<RoutePoint> shelves = new ArrayList<>();
+        for (String id : shelfIds) {
+            shelves.add(getShelfPoint(id));
         }
 
+        // Cache A* cho ca 3 quay de do dung cung mot he khoang cach 1 cm.
         Map<String, List<RoutePoint>> cache = new HashMap<>();
 
-        List<RoutePoint> order;
-
-        if (middle.size() <= 10) {
-            order = bestOrderExact(
-                start, middle, end, cache
-            );
-        } else {
-            order = bestOrderHeuristic(
-                start, middle, end, cache
-            );
+        // Doi chung: ghe ke THEO THU TU THEM VAO GIO -> quay gan nhat.
+        int baselineCm = INF;
+        RoutePoint baselineCheckout = null;
+        for (RoutePoint checkout : CHECKOUT_ACCESS_POINTS) {
+            int cost = orderDistance(start, shelves, checkout, cache);
+            if (cost < baselineCm) {
+                baselineCm = cost;
+                baselineCheckout = checkout;
+            }
         }
 
-        if (order == null) {
-            return error(
-                "Khong tim thay duong di den mot hoac nhieu ke hang"
-            );
+        // Phuong an moi: ghé DU tat ca ke theo thu tu toi uu;
+        // thu 3 diem tiep can quay va chon tong quang duong ngan nhat.
+        boolean exact = shelves.size() <= 10;
+        int bestCost = INF;
+        List<RoutePoint> bestOrder = null;
+        RoutePoint bestCheckout = null;
+
+        for (RoutePoint checkout : CHECKOUT_ACCESS_POINTS) {
+            List<RoutePoint> candidate = exact
+                ? bestOrderExact(start, shelves, checkout, cache)
+                : bestOrderHeuristic(start, shelves, checkout, cache);
+            if (candidate == null) continue;
+
+            int cost = orderDistance(start, candidate, checkout, cache);
+            if (cost < bestCost) {
+                bestCost = cost;
+                bestOrder = candidate;
+                bestCheckout = checkout;
+            }
         }
 
-        order.add(end);
+        if (bestOrder == null || bestCheckout == null || bestCost >= INF) {
+            return unprocessable("Khong tim thay lo trinh den du cac ke va quay thanh toan");
+        }
 
+        // Voi >10 ke, NN+2opt la gan dung. Bao dam khong kem hon
+        // duong di goc theo thu tu gio hang (trong cung phep do).
+        boolean usedBaselineFallback = false;
+        if (baselineCheckout != null && baselineCm < bestCost) {
+            bestOrder = new ArrayList<>(shelves);
+            bestCheckout = baselineCheckout;
+            bestCost = baselineCm;
+            usedBaselineFallback = true;
+        }
+
+        // Chi VE duong mua sam: RFID -> lan luot cac ke -> KE CUOI.
+        // Diem quay duoc tinh VIRTUAL trong ham toi uu, KHONG dua vao
+        // routePoints. Nut "Di den quay thanh toan" tren website se tinh
+        // mot lo trinh moi tu vi tri RFID thuc te khi khach chu dong bam.
         List<RoutePoint> route = new ArrayList<>();
-
         addPoint(route, start);
-
         RoutePoint current = start;
 
-        for (RoutePoint target : order) {
-
-            List<RoutePoint> segment = shortestPath(
-                current, target, cache
-            );
-
+        for (RoutePoint target : bestOrder) {
+            List<RoutePoint> segment = shortestPath(current, target, cache);
             if (segment == null) {
-                return error(
-                    "Khong tim thay duong di tranh ke hang"
-                );
+                return unprocessable("Khong tim thay duong A* tranh vat can den ke hang");
             }
-
             appendTurnPoints(route, segment);
-
             current = target;
         }
 
+        // Neu xe dang dung dung ngay ke duy nhat, giu 2 moc de frontend
+        // co the hien thi tuyen. Hai moc trung nhau la truong hop hop le.
         if (route.size() == 1) {
-            route.add(
-                new RoutePoint(
-                    end.getX(),
-                    end.getY()
-                )
-            );
+            route.add(new RoutePoint(current.getX(), current.getY()));
         }
 
-        RouteResponse response = new RouteResponse(route);
-
-        return new ApiResponse<>(
-            true,
-            "Da tao lo trinh. Ket thuc tai ke " + finalShelfId,
-            response
+        // Ket qua metric co 2 pham vi KHAC NHAU:
+        // shoppingCm: duong TIM HIEN THI den ke cuoi.
+        // optimizedCm: tong DU KIEN den quay (chi de xep thu tu ke).
+        int shoppingCm = orderDistanceWithoutCheckout(start, bestOrder, cache);
+        int remainingToCheckoutCm = distance(current, bestCheckout, cache);
+        double improvement = baselineCm > 0 && baselineCm < INF
+            ? 100.0 * (baselineCm - bestCost) / baselineCm
+            : 0.0;
+        double elapsedMs = (System.nanoTime() - beginNs) / 1_000_000.0;
+        System.out.printf(Locale.ROOT,
+            "[ROUTE_METRICS] shelves=%d method=%s baselineCm=%d optimizedCm=%d " +
+            "shoppingCm=%d remainingToCheckoutCm=%d reductionPct=%.2f " +
+            "plannedCheckout=(%d,%d) displayedEnd=(%d,%d) fallback=%s computeMs=%.2f%n",
+            shelves.size(), exact ? "BitmaskDP" : "NN_2OPT",
+            baselineCm, bestCost, shoppingCm, remainingToCheckoutCm, improvement,
+            bestCheckout.getX(), bestCheckout.getY(),
+            current.getX(), current.getY(), usedBaselineFallback, elapsedMs
         );
+
+        return ResponseEntity.ok(new ApiResponse<>(
+            true,
+            "Da tao lo trinh lay hang qua " + shelves.size() +
+            " vi tri, ket thuc tai ke cuoi (" +
+            current.getX() + "," + current.getY() + "). " +
+            "Da xet them khoang cach den quay thanh toan de sap xep ke; " +
+            "bam nut Di den quay thanh toan khi mua xong.",
+            new RouteResponse(route)
+        ));
+    }
+
+    // Tong so buoc luoi tren cac doan A* (1 buoc = 1 cm trong sa ban).
+    // Tranh cong chi phi phat doi huong vao SO LIEU quang duong.
+    private int orderDistance(
+        RoutePoint start,
+        List<RoutePoint> order,
+        RoutePoint end,
+        Map<String, List<RoutePoint>> cache
+    ) {
+        int total = 0;
+        RoutePoint current = start;
+        for (RoutePoint next : order) {
+            int length = distance(current, next, cache);
+            if (length >= INF || total > INF - length) return INF;
+            total += length;
+            current = next;
+        }
+        int finalLength = distance(current, end, cache);
+        if (finalLength >= INF || total > INF - finalLength) return INF;
+        return total + finalLength;
+    }
+
+    // Do chieu dai THUC SU ve tren website, dung tai ke cuoi.
+    // Khong dung so diem rut gon vi routePoints chi luu diem re.
+    private int orderDistanceWithoutCheckout(
+        RoutePoint start,
+        List<RoutePoint> order,
+        Map<String, List<RoutePoint>> cache
+    ) {
+        int total = 0;
+        RoutePoint current = start;
+        for (RoutePoint next : order) {
+            int length = distance(current, next, cache);
+            if (length >= INF || total > INF - length) return INF;
+            total += length;
+            current = next;
+        }
+        return total;
+    }
+
+    // Chuan hoa khoang trang / chu hoa; TU CHOI chuoi mo ho.
+    // Khong bao gio tu dong chuyen mat ke sai thanh RIGHT.
+    private String normalizeRoutingShelfId(String raw) {
+        if (raw == null || raw.trim().isEmpty()) return null;
+        String[] parts = raw.trim().toUpperCase(Locale.ROOT).split("\\|", -1);
+        if (parts.length > 2) return null;
+        String base = parts[0].trim();
+        if (base.matches("[A-H]")) base += "1";
+        boolean twoSided = base.matches("[A-H][1-3]") || base.matches("K[1-8]");
+        if (twoSided) {
+            if (parts.length != 2) return null;
+            String side = parts[1].trim();
+            if (!"LEFT".equals(side) && !"RIGHT".equals(side)) return null;
+            return base + "|" + side;
+        }
+        // Ke sat vach va FOOD chi co 1 vi tri dung.
+        if (parts.length != 1) return null;
+        return base;
     }
 
 
@@ -271,7 +350,7 @@ public class RouteController {
     // =====================================================
 
     @PostMapping("/route-to-entrance")
-    public ApiResponse<RouteResponse> routeToEntrance(
+    public ResponseEntity<ApiResponse<RouteResponse>> routeToEntrance(
             @RequestBody RouteRequest request) {
 
         if (request == null || request.getStartPoint() == null) {
@@ -293,7 +372,7 @@ public class RouteController {
         );
 
         if (fullPath == null) {
-            return error("Khong tim thay lo trinh A* ve cua vao");
+            return unprocessable("Khong tim thay lo trinh A* ve cua vao");
         }
 
         // Giu lai cac diem re va diem dau/cuoi, nhu API mua sam.
@@ -305,11 +384,11 @@ public class RouteController {
             resultPoints.add(new RoutePoint(17, 111));
         }
 
-        return new ApiResponse<>(
+        return ResponseEntity.ok(new ApiResponse<>(
             true,
             "Da tao lo trinh A* ve cua vao (17,111)",
             new RouteResponse(resultPoints)
-        );
+        ));
     }
 
 
@@ -317,11 +396,17 @@ public class RouteController {
     // THONG BAO LOI
     // =====================================================
 
-    private ApiResponse<RouteResponse> error(String message) {
-        return new ApiResponse<>(
-            false,
-            message,
-            null
+    // HTTP 400: thieu/sai du lieu dau vao, sai toa do, sai mat ke.
+    private ResponseEntity<ApiResponse<RouteResponse>> error(String message) {
+        return ResponseEntity.badRequest().body(
+            new ApiResponse<>(false, message, null)
+        );
+    }
+
+    // HTTP 422: du lieu hop le, nhung khong co tuyen A* phu hop.
+    private ResponseEntity<ApiResponse<RouteResponse>> unprocessable(String message) {
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(
+            new ApiResponse<>(false, message, null)
         );
     }
 
@@ -331,21 +416,15 @@ public class RouteController {
     // =====================================================
 
     private RoutePoint getShelfPoint(String id) {
+        String key = normalizeRoutingShelfId(id);
+        if (key == null) return null;
 
-        if (id == null) {
-            return null;
-        }
+        String[] components = key.split("\\|", -1);
+        String base = components[0];
+        String side = components.length == 2 ? components[1] : null;
 
-        // Tuong thich ma cu "A1" va ma moi "A1|LEFT", "A1|RIGHT".
-        // Chi la ma noi bo trong request: san pham trong SQLite van la A1..H3.
-        String normalized = id.trim().toUpperCase(Locale.ROOT);
-        String[] components = normalized.split("\\|", 2);
-        String side = components.length == 2 && "LEFT".equals(components[1])
-                ? "LEFT" : "RIGHT";
-        id = components[0];
-
-        // 7 ke sat vach: ma shelf_id moi, diem dung A* tren loi di.
-        switch (id) {
+        // 7 ke sat vach: diem dung A* tren loi di.
+        switch (base) {
             case "SAU-TRAI": return new RoutePoint(11, 11);
             case "SAU-GIUA": return new RoutePoint(40, 11);
             case "SAU-PHAI": return new RoutePoint(69, 11);
@@ -356,35 +435,25 @@ public class RouteController {
             default: break;
         }
 
-        if (
-            "FOOD".equals(id) ||
-            "DELI".equals(id) ||
-            "AM-THUC".equals(id)
-        ) {
+        if ("FOOD".equals(base) || "DELI".equals(base) || "AM-THUC".equals(base)) {
             return new RoutePoint(40, 49);
         }
 
-        if (id.matches("K[1-8]")) {
-            int index = id.charAt(1) - '1';
+        if (base.matches("K[1-8]")) {
+            int index = base.charAt(1) - '1';
             int row = index / 4;
             int col = index % 4;
-
             return new RoutePoint(
                 "LEFT".equals(side) ? LEFT_ACCESS_X[col] : ACCESS_X[col],
                 ACCESS_Y[row][1]
             );
         }
 
-        if (!id.matches("[A-H][1-3]")) {
-            return null;
-        }
-
-        int index = id.charAt(0) - 'A';
-        int part = id.charAt(1) - '1';
-
+        if (!base.matches("[A-H][1-3]")) return null;
+        int index = base.charAt(0) - 'A';
+        int part = base.charAt(1) - '1';
         int row = index / 4;
         int col = index % 4;
-
         return new RoutePoint(
             "LEFT".equals(side) ? LEFT_ACCESS_X[col] : ACCESS_X[col],
             ACCESS_Y[row][part]

@@ -1761,7 +1761,7 @@ function drawRouteOverlay(points) {
 
         "#c62828",
 
-        "F",
+        "E",
 
         10
 
